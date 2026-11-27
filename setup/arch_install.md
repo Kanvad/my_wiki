@@ -27,30 +27,24 @@ ping archlinux.org
 lsblk
 ```
 
--   Create a partition
+-   Partition the disk with `cfdisk`
 
 ```bash
-fdisk /dev/sdX
-Create a new partition: n
+cfdisk /dev/sdX
 ```
 
-> Change sdX to your disk name or use ```cfdisk```
+> Change sdX to your disk name. If `cfdisk` asks for a label type, choose `gpt`.
 
-> An EFI system partition of 1 GB size<br>
-> A SWAP partition of 4 GB size (equal to your RAM)<br>
-> A root partition of 25 GB size (minimum)
+> Create the following partitions:
+>
+> -   EFI system partition: 1 GB, type `EFI System`<br>
+> -   SWAP partition: 4 GB (equal to your RAM), type `Linux swap`<br>
+> -   Root partition: 25 GB minimum, type `Linux filesystem`
 
--   Change the partition type
+> In `cfdisk`, use `New` to create a partition, `Type` to set its type, then `Write` and `Quit` to save the changes.
 
-```bash
-change the partition type: t
-
-number: 1 <EFI system>
-number: 19 <SWAP>
-number: 83 <Linux filesystem>
-
-write the changes: w
-```
+> [!WARNING]<br>
+> If you are dual booting with an existing OS (e.g. Windows), **do not** format or recreate its existing EFI partition — reuse it. Formatting it removes the other OS's bootloader.
 
 -   Format the partition
 
@@ -64,35 +58,14 @@ mkfs.ext4 /dev/sdX3
 
 ```bash
 mount /dev/sdX3 /mnt
-mount /dev/sdX1 --mkdir /mnt/boot
+mount --mkdir /dev/sdX1 /mnt/boot
 swapon /dev/sdX2
 ```
-
--   Check the partitions again
-
-```bash
-lsblk
-```
-
--   Result
-
-```bash
-/dev/sdX1 /mnt/boot
-/dev/sdX2 [SWAP]
-/dev/sdX3 /mnt
-```
-
-> [!CAUTION]<br>
-> If error or fail, format the partition and try again.
-
-> /dev/sdX1 EFI system partition<br>
-> /dev/sdX2 SWAP partition<br>
-> /dev/sdX3 root partition<br>
 
 ### Install Arch Linux
 
 ```bash
-pacstrap -K /mnt base base-devel linux linux-firmware linux-headers
+pacstrap -K /mnt base linux linux-firmware
 ```
 
 -   After installation of the base system
@@ -102,27 +75,25 @@ genfstab -U /mnt >> /mnt/etc/fstab
 arch-chroot /mnt
 ```
 
-> more packages
-> ```bash
-> pacman -S networkmanager grub efibootmgr nano sudo git vim neofetch bash-completion intel-ucode (or amd-ucode)
-> ```
-> for dual boot
-> ```bash
-> os-prober
-> ```
+-   Install the packages needed for booting and basic setup (still inside the chroot)
+
+```bash
+pacman -S --needed networkmanager grub efibootmgr nano sudo
+pacman -S intel-ucode   # use amd-ucode instead on an AMD CPU
+```
 
 > [!NOTE]<br>
-> for dual boot
+> For dual boot, install `os-prober` and enable it **before** running `grub-mkconfig`:
 >
 > ```bash
+> pacman -S os-prober
 > echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
 > ```
 
-```bash
-mkdir /boot/efi
-mount /dev/sdX1 /boot/efi
+> The EFI system partition is already mounted at `/boot` (from the mount step above), so GRUB's EFI files go directly there.
 
-grub-install --target=x86_64-efi --bootloader-id=GRUB --efi-directory=/boot/efi
+```bash
+grub-install --target=x86_64-efi --bootloader-id=GRUB --efi-directory=/boot
 
 grub-mkconfig -o /boot/grub/grub.cfg
 ```
@@ -141,6 +112,9 @@ hwclock --systohc
 ```
 
 > Change Asia/Ho_Chi_Minh to your timezone
+
+> [!NOTE]<br>
+> For dual boot with Windows: Windows expects the hardware clock in local time. Either set `RealTimeIsUniversal` in the Windows registry, or use `hwclock --systohc --localtime` here.
 
 -   Set root password
 
@@ -165,9 +139,7 @@ EDITOR=nano visudo
 -   Setup locale
 
 ```bash
-echo "en_US.UTF-8 UTF-8" >> /etc/locale.gen
-```
-```bash
+sed -i 's/^#en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 echo "LANG=en_US.UTF-8" > /etc/locale.conf
 locale-gen
 ```
@@ -176,30 +148,24 @@ locale-gen
 
 ```bash
 echo "arch" > /etc/hostname
-
-nano /etc/hosts
 ```
 
 > Change arch to your hostname
->
-> ```bash
-> 127.0.0.1	localhost
-> ::1       localhost
-> 127.0.1.1	arch
-> ```
 
 ### Reboot
 
 ```bash
 exit
+swapoff /dev/sdX2
 umount -R /mnt
-shutdown now
+reboot
 ```
+
+> Remove the installation USB when the system restarts.
 
 ### Desktop environments
 
 - [Desktop Environment](https://wiki.archlinux.org/title/Desktop_environment)
-- Choose your favorite desktop environment :zzz:
 
 ## Done :dizzy_face:
 
