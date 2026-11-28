@@ -38,7 +38,6 @@ cfdisk /dev/sdX
 > Create the following partitions:
 >
 > -   EFI system partition: 1 GB, type `EFI System`<br>
-> -   SWAP partition: 4 GB (equal to your RAM), type `Linux swap`<br>
 > -   Root partition: 25 GB minimum, type `Linux filesystem`
 
 > In `cfdisk`, use `New` to create a partition, `Type` to set its type, then `Write` and `Quit` to save the changes.
@@ -50,16 +49,14 @@ cfdisk /dev/sdX
 
 ```bash
 mkfs.fat -F 32 /dev/sdX1
-mkswap /dev/sdX2
-mkfs.ext4 /dev/sdX3
+mkfs.ext4 /dev/sdX2
 ```
 
 -   Mount the partition
 
 ```bash
-mount /dev/sdX3 /mnt
+mount /dev/sdX2 /mnt
 mount --mkdir /dev/sdX1 /mnt/boot
-swapon /dev/sdX2
 ```
 
 ### Install Arch Linux
@@ -78,7 +75,7 @@ arch-chroot /mnt
 -   Install the packages needed for booting and basic setup (still inside the chroot)
 
 ```bash
-pacman -S --needed networkmanager grub efibootmgr nano sudo
+pacman -S --needed networkmanager grub efibootmgr nano sudo zram-generator
 pacman -S intel-ucode   # use amd-ucode instead on an AMD CPU
 ```
 
@@ -150,11 +147,22 @@ echo "arch" > /etc/hostname
 
 > Change arch to your hostname
 
+-   Set up ZRAM (compressed swap in RAM)
+
+```bash
+cat > /etc/systemd/zram-generator.conf <<'EOF'
+[zram0]
+zram-size = ram / 2
+compression-algorithm = zstd
+EOF
+```
+
+> `zram-size = ram / 2` uses up to half of your RAM as compressed swap. The `zram0` device is created automatically at boot by `zram-generator`.
+
 ### Reboot
 
 ```bash
 exit
-swapoff /dev/sdX2
 umount -R /mnt
 reboot
 ```
